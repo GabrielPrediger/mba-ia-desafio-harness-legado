@@ -1,5 +1,7 @@
 import OpenAI from 'openai'
 import { TICKET_CATEGORIES, TICKET_PRIORITIES, TicketCategory, TicketPriority } from '../domain/ticket'
+import { env } from '../config/env'
+import { TriageError } from './errors'
 
 export type Classification = {
   category: TicketCategory
@@ -26,7 +28,7 @@ function containsAny(text: string, words: string[]) {
 
 export function classifyFake(ticket: TicketInput): Classification {
   if (ticket.title.toLowerCase().includes('[falha-ia]')) {
-    throw new Error('classificacao falhou')
+    throw new TriageError('classificacao falhou')
   }
   const text = normalize(`${ticket.title} ${ticket.description}`)
 
@@ -48,7 +50,7 @@ export function suggestReplyFake(input: { customerName: string; title: string })
 }
 
 function openaiClient() {
-  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  return new OpenAI({ apiKey: env.OPENAI_API_KEY })
 }
 
 async function classifyWithOpenAI(ticket: TicketInput): Promise<Classification> {
@@ -67,20 +69,20 @@ async function classifyWithOpenAI(ticket: TicketInput): Promise<Classification> 
   })
   const data = JSON.parse(completion.choices[0].message.content || '{}')
   if (!TICKET_CATEGORIES.includes(data.category) || !TICKET_PRIORITIES.includes(data.priority)) {
-    throw new Error('resposta da IA fora do formato')
+    throw new TriageError('resposta da IA fora do formato')
   }
   return { category: data.category, priority: data.priority }
 }
 
 export async function classifyTicket(ticket: TicketInput): Promise<Classification> {
-  if (process.env.AI_MODE === 'openai') {
+  if (env.AI_MODE === 'openai') {
     return classifyWithOpenAI(ticket)
   }
   return classifyFake(ticket)
 }
 
 export async function suggestReply(input: { customerName: string; title: string; description: string }) {
-  if (process.env.AI_MODE === 'openai') {
+  if (env.AI_MODE === 'openai') {
     const completion = await openaiClient().chat.completions.create({
       model: MODEL,
       messages: [

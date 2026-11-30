@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { TicketService, formatTicketRef } from './ticket-service'
-import { HttpError } from '../http/errors'
-import { CurrentUser, Ticket } from '../domain/ticket'
+import { TicketService } from './ticket-service'
+import { User } from '@prisma/client'
+import { HttpError } from '../domain/errors'
+import { CurrentUser, Ticket, formatTicketRef } from '../domain/ticket'
 import { TicketFilter, TicketRepository, TicketUpdate } from '../repositories/ticket-repository'
-import { ReplyRepository } from '../repositories/reply-repository'
+import { ReplyRepository, ReplyWithAuthor } from '../repositories/reply-repository'
+import { NewUser, UserRepository } from '../repositories/user-repository'
 
 class FakeTicketRepository implements TicketRepository {
   items: Ticket[] = []
@@ -54,12 +56,38 @@ class FakeTicketRepository implements TicketRepository {
 }
 
 class FakeReplyRepository implements ReplyRepository {
-  items: any[] = []
+  items: ReplyWithAuthor[] = []
 
   async create(data: { ticketId: string; authorId: string; body: string }) {
-    const reply = { id: `reply-${this.items.length + 1}`, ...data, createdAt: new Date() }
+    const reply: ReplyWithAuthor = {
+      id: `reply-${this.items.length + 1}`,
+      ...data,
+      createdAt: new Date(),
+      author: { id: data.authorId, name: 'Fulano', role: 'agent' },
+    }
     this.items.push(reply)
     return reply
+  }
+}
+
+class FakeUserRepository implements UserRepository {
+  async findById() {
+    return null
+  }
+
+  async findByEmail() {
+    return null
+  }
+
+  async create(data: NewUser): Promise<User> {
+    return {
+      id: 'u1',
+      passwordHash: data.passwordHash,
+      name: data.name,
+      email: data.email,
+      role: data.role ?? 'customer',
+      createdAt: new Date(),
+    }
   }
 }
 
@@ -70,21 +98,23 @@ const otherAgent: CurrentUser = { id: 'a2', role: 'agent' }
 const admin: CurrentUser = { id: 'adm', role: 'admin' }
 
 async function expectHttpError(promise: Promise<unknown>, status: number, code: string) {
-  const err: any = await promise.catch((e) => e)
+  const err: unknown = await promise.catch((e: unknown) => e)
   expect(err).toBeInstanceOf(HttpError)
-  expect(err.status).toBe(status)
-  expect(err.code).toBe(code)
+  expect((err as HttpError).status).toBe(status)
+  expect((err as HttpError).code).toBe(code)
 }
 
 describe('TicketService', () => {
   let tickets: FakeTicketRepository
   let replies: FakeReplyRepository
+  let users: FakeUserRepository
   let service: TicketService
 
   beforeEach(() => {
     tickets = new FakeTicketRepository()
     replies = new FakeReplyRepository()
-    service = new TicketService(tickets, replies)
+    users = new FakeUserRepository()
+    service = new TicketService(tickets, replies, users)
   })
 
   const valid = { title: 'Problema no app', description: 'O aplicativo fecha sozinho ao abrir' }

@@ -1,0 +1,5 @@
+// Exemplo de violação da G11: endereço com host:porta escrito direto no
+// código, fora de api/src/config/. Em duas cópias do Balcão rodando ao mesmo
+// tempo, cada uma com a sua própria porta, uma linha destas aponta sempre
+// para a mesma cópia, não para a cópia atual.
+export const enderecoFixoDoWebhook = 'http://localhost:4000/api/webhooks/pagamento'

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanDatabase, prisma } from './helpers'
-import { ticketRepository } from '../../src/repositories/ticket-repository'
+import { TicketDetail, ticketRepository } from '../../src/repositories/ticket-repository'
 import { replyRepository } from '../../src/repositories/reply-repository'
 import { attachmentRepository } from '../../src/repositories/attachment-repository'
 import { userRepository } from '../../src/repositories/user-repository'
@@ -65,7 +65,7 @@ describe('PrismaTicketRepository', () => {
       sizeBytes: 123,
     })
 
-    const detail = (await ticketRepository.findByIdWithDetails(ticket.id))!
+    const detail: TicketDetail = (await ticketRepository.findByIdWithDetails(ticket.id))!
     expect(detail.replies.map((r) => r.body)).toEqual(['Primeira', 'Segunda'])
     expect(detail.replies[0].author.name).toBe('Agente')
     expect(detail.attachments).toHaveLength(1)

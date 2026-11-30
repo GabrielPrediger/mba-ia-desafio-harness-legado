@@ -1,11 +1,13 @@
 import { PrismaClient } from '@prisma/client'
 import { classifyTicket } from '../integrations/ai-client'
+import { TriageError } from '../integrations/errors'
+import { env, requireDatabaseUrl } from '../config/env'
 
 const prisma = new PrismaClient({
-  datasources: { db: { url: process.env.DATABASE_URL } },
+  datasources: { db: { url: requireDatabaseUrl() } },
 })
 
-const interval = Number(process.env.TRIAGE_INTERVAL_MS || 2000)
+const interval = env.TRIAGE_INTERVAL_MS
 
 async function runOnce() {
   const tickets = await prisma.ticket.findMany({
@@ -22,8 +24,15 @@ async function runOnce() {
         data: { category: result.category, priority: result.priority, triageStatus: 'done' },
       })
       console.log(`chamado ${ticket.id} triado: ${result.category}/${result.priority}`)
-    } catch (err: any) {
-      console.log(`falha na triagem do chamado ${ticket.id}: ${err.message}`)
+    } catch (err: unknown) {
+      // TriageError = a IA não conseguiu classificar (esperado, ex. "[falha-ia]").
+      // Qualquer outro erro é um bug/infra real; o chamado ainda vira "failed"
+      // (comportamento preservado), mas o log deixa claro que não foi a IA.
+      if (err instanceof TriageError) {
+        console.log(`falha na triagem do chamado ${ticket.id}: ${err.message}`)
+      } else {
+        console.log(`erro inesperado (não é falha de IA) ao triar o chamado ${ticket.id}:`, err)
+      }
       await prisma.ticket.update({ where: { id: ticket.id }, data: { triageStatus: 'failed' } })
     }
   }

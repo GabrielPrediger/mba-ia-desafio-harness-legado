@@ -1,0 +1,10 @@
+// Exemplo de violação da G12: api/src/integrations/ lançando Error genérico
+// em vez de uma classe nomeada (ex. TriageError). Isso mistura, aos olhos de
+// quem chama, uma falha esperada da IA com um bug de verdade na integração.
+export function parseRespostaDaIa(json: string): unknown {
+  try {
+    return JSON.parse(json)
+  } catch {
+    throw new Error('não deu pra interpretar a resposta da IA')
+  }
+}

@@ -1,9 +1,11 @@
+import { User } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { UserRepository } from '../repositories/user-repository'
 
 export class EmailTakenError extends Error {}
 export class InvalidCredentialsError extends Error {}
+export class UserNotFoundError extends Error {}
 
 export const registerSchema = z.object({
   name: z.string().trim().min(1, 'Nome é obrigatório'),
@@ -16,7 +18,7 @@ export const loginSchema = z.object({
   password: z.string(),
 })
 
-export function serializeUser(user: any) {
+export function serializeUser(user: User) {
   return { id: user.id, name: user.name, email: user.email, role: user.role }
 }
 
@@ -36,6 +38,12 @@ export class AuthService {
     if (!user) throw new InvalidCredentialsError('E-mail ou senha inválidos')
     const ok = await bcrypt.compare(input.password, user.passwordHash)
     if (!ok) throw new InvalidCredentialsError('E-mail ou senha inválidos')
+    return serializeUser(user)
+  }
+
+  async me(userId: string) {
+    const user = await this.users.findById(userId)
+    if (!user) throw new UserNotFoundError('Usuário não encontrado')
     return serializeUser(user)
   }
 }
